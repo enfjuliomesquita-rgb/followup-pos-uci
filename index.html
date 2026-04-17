@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Follow-up Pós-UCI</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root{
+      --bg:#f4f7fb;
+      --card:#ffffff;
+      --line:#dbe4ee;
+      --text:#0f172a;
+      --muted:#64748b;
+      --primary:#0b5cab;
+      --primary-dark:#084a8a;
+      --ok:#16a34a;
+      --warn:#f59e0b;
+      --danger:#dc2626;
+      --radius:16px;
+      --shadow:0 4px 14px rgba(0,0,0,.08);
+    }
+    *{box-sizing:border-box}
+    body{margin:0;font-family:Arial,sans-serif;background:var(--bg);color:var(--text)}
+    .app{display:grid;grid-template-columns:260px 1fr;min-height:100vh}
+    .sidebar{background:#fff;border-right:1px solid var(--line);padding:20px;position:sticky;top:0;height:100vh}
+    .brand{background:var(--primary);color:#fff;padding:18px;border-radius:16px;margin-bottom:18px}
+    .brand h1{margin:0;font-size:22px}
+    .brand p{margin:8px 0 0;opacity:.9;font-size:13px}
+    .nav button{width:100%;text-align:left;border:none;background:#fff;padding:12px 14px;border-radius:12px;cursor:pointer;font-weight:700;color:#334155;margin-bottom:8px}
+    .nav button.active,.nav button:hover{background:#eaf2fb;color:var(--primary)}
+    .content{padding:24px}
+    .section{display:none}
+    .section.active{display:block}
+    .card{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:20px;margin-bottom:20px}
+    h2{margin:0 0 14px}
+    h3{margin:0 0 12px}
+    .grid{display:grid;gap:14px}
+    .grid-2{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .grid-3{grid-template-columns:repeat(3,minmax(0,1fr))}
+    label{display:block;font-size:13px;font-weight:700;color:#334155;margin-bottom:6px}
+    input,select,textarea{width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;font-size:14px;background:#fff}
+    textarea{min-height:90px;resize:vertical}
+    .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+    button.primary,button.secondary{border:none;padding:12px 18px;border-radius:10px;font-weight:700;cursor:pointer}
+    button.primary{background:var(--primary);color:#fff}
+    button.primary:hover{background:var(--primary-dark)}
+    button.secondary{background:#e2e8f0;color:#0f172a}
+    .msg{margin:0 0 16px;font-weight:700;color:#475569}
+    .kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+    .kpi{background:#fff;padding:18px;border-radius:16px;box-shadow:var(--shadow)}
+    .kpi .label{font-size:12px;color:var(--muted);text-transform:uppercase;font-weight:700}
+    .kpi .value{font-size:30px;font-weight:800;margin-top:8px}
+    table{width:100%;border-collapse:collapse}
+    th,td{padding:12px;border-bottom:1px solid var(--line);text-align:left;font-size:14px;vertical-align:top}
+    th{background:#eaf2fb}
+    .two-cards{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+    .badge{display:inline-block;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:700;background:#dbeafe;color:#1d4ed8}
+    .mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px}
+    .search-bar{display:flex;gap:10px;flex-wrap:wrap}
+    @media (max-width: 980px){
+      .app{grid-template-columns:1fr}
+      .sidebar{position:relative;height:auto}
+      .grid-2,.grid-3,.two-cards,.kpis{grid-template-columns:1fr}
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand">
+        <h1>Follow-up Pós-UCI</h1>
+        <p>Programa clínico em Supabase</p>
+      </div>
+      <nav class="nav">
+        <button class="active" data-section="dashboard">Dashboard</button>
+        <button data-section="novo-doente">Novo Doente</button>
+        <button data-section="novo-episodio">Novo Episódio</button>
+        <button data-section="nova-avaliacao">Nova Avaliação</button>
+        <button data-section="ficha">Ficha do Doente</button>
+      </nav>
+    </aside>
+
+    <main class="content">
+      <div id="globalMsg" class="msg">Sistema pronto.</div>
+
+      <section id="dashboard" class="section active">
+        <div class="kpis">
+          <div class="kpi"><div class="label">Doentes</div><div id="kpiDoentes" class="value">0</div></div>
+          <div class="kpi"><div class="label">Episódios</div><div id="kpiEpisodios" class="value">0</div></div>
+          <div class="kpi"><div class="label">Avaliações</div><div id="kpiAvaliacoes" class="value">0</div></div>
+          <div class="kpi"><div class="label">Último estado</div><div id="kpiEstado" class="value" style="font-size:18px">-</div></div>
+        </div>
+
+        <div class="card">
+          <h2>Últimos doentes</h2>
+          <div style="overflow:auto">
+            <table>
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Nome</th>
+                  <th>Sexo</th>
+                  <th>Familiar</th>
+                </tr>
+              </thead>
+              <tbody id="dashboardDoentes"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section id="novo-doente" class="section">
+        <div class="card">
+          <h2>Novo Doente</h2>
+          <div class="grid grid-3">
+            <div><label>ID do doente</label><input id="d_id_doente"></div>
+            <div><label>Nome</label><input id="d_nome"></div>
+            <div><label>Sexo</label><input id="d_sexo"></div>
+            <div><label>Data de nascimento</label><input id="d_data_nascimento" type="date"></div>
+            <div><label>Idade</label><input id="d_idade" type="number"></div>
+            <div><label>Nome familiar</label><input id="d_nome_familiar"></div>
+            <div><label>Parentesco</label><input id="d_parentesco"></div>
+            <div><label>Contacto familiar</label><input id="d_contacto_familiar"></div>
+          </div>
+          <div class="actions">
+            <button class="primary" id="btnGuardarDoente">Guardar Doente</button>
+          </div>
+        </div>
+      </section>
+
+      <section id="novo-episodio" class="section">
+        <div class="card">
+          <h2>Novo Episódio</h2>
+          <div class="grid grid-3">
+            <div><label>ID episódio</label><input id="e_id_episodio"></div>
+            <div><label>ID do doente</label><input id="e_id_doente"></div>
+            <div><label>Diagnóstico UCI</label><input id="e_diagnostico_uci"></div>
+            <div><label>Estado do programa</label>
+              <select id="e_estado_programa">
+                <option value="">--</option>
+                <option>Ativo</option>
+                <option>Possivel</option>
+                <option>Historico</option>
+              </select>
+            </div>
+            <div><label>Quarto</label><input id="e_quarto"></div>
+            <div><label>Médico responsável</label><input id="e_medico"></div>
+            <div><label>Dias UCI</label><input id="e_dias_uci" type="number"></div>
+            <div><label>Alta UCI</label><input id="e_data_alta_uci" type="date"></div>
+            <div><label>Alta hospitalar</label><input id="e_data_alta_hospitalar" type="date"></div>
+            <div style="grid-column:1/-1"><label>Observações</label><textarea id="e_observacoes"></textarea></div>
+          </div>
+          <div class="actions">
+            <button class="primary" id="btnGuardarEpisodio">Guardar Episódio</button>
+          </div>
+        </div>
+      </section>
+
+      <section id="nova-avaliacao" class="section">
+        <div class="card">
+          <h2>Nova Avaliação</h2>
+          <div class="grid grid-3">
+            <div><label>ID avaliação</label><input id="a_id_avaliacao"></div>
+            <div><label>ID episódio</label><input id="a_id_episodio"></div>
+            <div><label>Data avaliação</label><input id="a_data_avaliacao" type="datetime-local"></div>
+            <div><label>RAFAELA total</label><input id="a_rafaela_total" type="number"></div>
+            <div><label>Horas enfermagem</label><input id="a_horas_enfermagem" type="number" step="0.1"></div>
+            <div><label>CFS</label><input id="a_cfs_score" type="number"></div>
+            <div><label>NEWS2</label><input id="a_news2_score" type="number"></div>
+            <div><label>4AT total</label><input id="a_at4_total" type="number"></div>
+            <div><label>Classe 4AT</label><input id="a_at4_classe"></div>
+            <div style="grid-column:1/-1"><label>Diagnósticos CIPE</label><textarea id="a_diagnosticos_cipe"></textarea></div>
+            <div style="grid-column:1/-1"><label>Intervenções CIPE</label><textarea id="a_intervencoes_cipe"></textarea></div>
+            <div style="grid-column:1/-1"><label>Plano de intervenção</label><textarea id="a_plano_intervencao"></textarea></div>
+            <div style="grid-column:1/-1"><label>Comentários</label><textarea id="a_comentarios"></textarea></div>
+          </div>
+          <div class="actions">
+            <button class="primary" id="btnGuardarAvaliacao">Guardar Avaliação</button>
+          </div>
+        </div>
+      </section>
+
+      <section id="ficha" class="section">
+        <div class="card">
+          <h2>Ficha do Doente</h2>
+          <div class="search-bar">
+            <input id="f_termo" placeholder="Pesquisar por ID ou nome" style="max-width:360px">
+            <button class="primary" id="btnBuscarFicha">Buscar</button>
+          </div>
+        </div>
+
+        <div class="two-cards">
+          <div class="card">
+            <h3>Dados do Doente</h3>
+            <div id="doenteCard">À espera...</div>
+          </div>
+          <div class="card">
+            <h3>Episódio Ativo</h3>
+            <div id="episodioCard">À espera...</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Histórico de Avaliações</h3>
+          <div style="overflow:auto">
+            <table>
+              <thead>
+                <tr>
+                  <th>Data</th>
+                  <th>RAFAELA</th>
+                  <th>Horas</th>
+                  <th>CFS</th>
+                  <th>NEWS2</th>
+                  <th>4AT</th>
+                  <th>Classe 4AT</th>
+                  <th>Comentários</th>
+                </tr>
+              </thead>
+              <tbody id="avaliacoesTabela">
+                <tr><td colspan="8" style="text-align:center;color:#64748b">À espera...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const SUPABASE_URL = "https://fnweyblpkhraqnbeaupr.supabase.co";
+    const SUPABASE_KEY = "sb_publishable_yQoRdusWeqGThMhCiHsnrw_MADPjeOJ";
+    const client = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    function setMsg(text, isError = false){
+      const el = document.getElementById('globalMsg');
+      el.textContent = text;
+      el.style.color = isError ? '#b91c1c' : '#475569';
+    }
+
+    function fmt(v){ return v ?? '-'; }
+    function fmtDate(v){ return v ? new Date(v).toLocaleString('pt-PT') : '-'; }
+
+    function showSection(id){
+      document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+      document.querySelectorAll('.nav button').forEach(b => b.classList.remove('active'));
+      document.getElementById(id).classList.add('active');
+      document.querySelector(`.nav button[data-section="${id}"]`).classList.add('active');
+    }
+
+    document.querySelectorAll('.nav button').forEach(btn => {
+      btn.addEventListener('click', () => showSection(btn.dataset.section));
+    });
+
+    async function loadDashboard(){
+      const [{ data: doentes }, { data: episodios }, { data: avaliacoes }] = await Promise.all([
+        client.from('doentes').select('*'),
+        client.from('episodios').select('*'),
+        client.from('avaliacoes').select('*')
+      ]);
+
+      document.getElementById('kpiDoentes').textContent = (doentes || []).length;
+      document.getElementById('kpiEpisodios').textContent = (episodios || []).length;
+      document.getElementById('kpiAvaliacoes').textContent = (avaliacoes || []).length;
+      document.getElementById('kpiEstado').textContent = episodios?.[0]?.estado_programa || '-';
+
+      const tbody = document.getElementById('dashboardDoentes');
+      const rows = (doentes || []).slice(0,10).map(d => `
+        <tr>
+          <td class="mono">${fmt(d.id_doente)}</td>
+          <td>${fmt(d.nome)}</td>
+          <td>${fmt(d.sexo)}</td>
+          <td>${fmt(d.nome_familiar)}</td>
+        </tr>
+      `).join('');
+      tbody.innerHTML = rows || '<tr><td colspan="4" style="text-align:center;color:#64748b">Sem registos</td></tr>';
+    }
+
+    async function guardarDoente(){
+      const payload = {
+        id_doente: document.getElementById('d_id_doente').value.trim(),
+        nome: document.getElementById('d_nome').value.trim(),
+        sexo: document.getElementById('d_sexo').value.trim() || null,
+        data_nascimento: document.getElementById('d_data_nascimento').value || null,
+        idade: document.getElementById('d_idade').value ? Number(document.getElementById('d_idade').value) : null,
+        nome_familiar: document.getElementById('d_nome_familiar').value.trim() || null,
+        parentesco: document.getElementById('d_parentesco').value.trim() || null,
+        contacto_familiar: document.getElementById('d_contacto_familiar').value.trim() || null
+      };
+
+      if(!payload.id_doente || !payload.nome){
+        setMsg('ID e nome do doente são obrigatórios.', true);
+        return;
+      }
+
+      const { error } = await client.from('doentes').insert([payload]);
+      if(error){
+        setMsg('Erro ao guardar doente: ' + error.message, true);
+        return;
+      }
+
+      setMsg('Doente guardado com sucesso.');
+      await loadDashboard();
+    }
+
+    async function guardarEpisodio(){
+      const payload = {
+        id_episodio: document.getElementById('e_id_episodio').value.trim(),
+        id_doente: document.getElementById('e_id_doente').value.trim(),
+        diagnostico_uci: document.getElementById('e_diagnostico_uci').value.trim() || null,
+        estado_programa: document.getElementById('e_estado_programa').value || null,
+        quarto: document.getElementById('e_quarto').value.trim() || null,
+        medico_responsavel: document.getElementById('e_medico').value.trim() || null,
+        dias_uci: document.getElementById('e_dias_uci').value ? Number(document.getElementById('e_dias_uci').value) : null,
+        data_alta_uci: document.getElementById('e_data_alta_uci').value || null,
+        data_alta_hospitalar: document.getElementById('e_data_alta_hospitalar').value || null,
+        observacoes: document.getElementById('e_observacoes').value.trim() || null
+      };
+
+      if(!payload.id_episodio || !payload.id_doente){
+        setMsg('ID do episódio e ID do doente são obrigatórios.', true);
+        return;
+      }
+
+      const { error } = await client.from('episodios').insert([payload]);
+      if(error){
+        setMsg('Erro ao guardar episódio: ' + error.message, true);
+        return;
+      }
+
+      setMsg('Episódio guardado com sucesso.');
+      await loadDashboard();
+    }
+
+    async function guardarAvaliacao(){
+      const payload = {
+        id_avaliacao: document.getElementById('a_id_avaliacao').value.trim(),
+        id_episodio: document.getElementById('a_id_episodio').value.trim(),
+        data_avaliacao: document.getElementById('a_data_avaliacao').value || null,
+        rafaela_total: document.getElementById('a_rafaela_total').value ? Number(document.getElementById('a_rafaela_total').value) : null,
+        horas_enfermagem: document.getElementById('a_horas_enfermagem').value ? Number(document.getElementById('a_horas_enfermagem').value) : null,
+        cfs_score: document.getElementById('a_cfs_score').value ? Number(document.getElementById('a_cfs_score').value) : null,
+        news2_score: document.getElementById('a_news2_score').value ? Number(document.getElementById('a_news2_score').value) : null,
+        at4_total: document.getElementById('a_at4_total').value ? Number(document.getElementById('a_at4_total').value) : null,
+        at4_classe: document.getElementById('a_at4_classe').value.trim() || null,
+        diagnosticos_cipe: document.getElementById('a_diagnosticos_cipe').value.trim() || null,
+        intervencoes_cipe: document.getElementById('a_intervencoes_cipe').value.trim() || null,
+        plano_intervencao: document.getElementById('a_plano_intervencao').value.trim() || null,
+        comentarios: document.getElementById('a_comentarios').value.trim() || null
+      };
+
+      if(!payload.id_avaliacao || !payload.id_episodio){
+        setMsg('ID da avaliação e ID do episódio são obrigatórios.', true);
+        return;
+      }
+
+      const { error } = await client.from('avaliacoes').insert([payload]);
+      if(error){
+        setMsg('Erro ao guardar avaliação: ' + error.message, true);
+        return;
+      }
+
+      setMsg('Avaliação guardada com sucesso.');
+      await loadDashboard();
+    }
+
+    function renderDoente(doente){
+      return `
+        <div class="grid">
+          <div><strong>ID:</strong> ${fmt(doente.id_doente)}</div>
+          <div><strong>Nome:</strong> ${fmt(doente.nome)}</div>
+          <div><strong>Sexo:</strong> ${fmt(doente.sexo)}</div>
+          <div><strong>Data nascimento:</strong> ${fmt(doente.data_nascimento)}</div>
+          <div><strong>Idade:</strong> ${fmt(doente.idade)}</div>
+          <div><strong>Familiar:</strong> ${fmt(doente.nome_familiar)}</div>
+          <div><strong>Parentesco:</strong> ${fmt(doente.parentesco)}</div>
+          <div><strong>Contacto familiar:</strong> ${fmt(doente.contacto_familiar)}</div>
+        </div>`;
+    }
+
+    function renderEpisodio(ep){
+      if(!ep) return '<div style="color:#64748b">Sem episódio encontrado</div>';
+      return `
+        <div class="grid">
+          <div><strong>ID episódio:</strong> ${fmt(ep.id_episodio)}</div>
+          <div><strong>Diagnóstico UCI:</strong> ${fmt(ep.diagnostico_uci)}</div>
+          <div><strong>Estado:</strong> <span class="badge">${fmt(ep.estado_programa)}</span></div>
+          <div><strong>Quarto:</strong> ${fmt(ep.quarto)}</div>
+          <div><strong>Médico:</strong> ${fmt(ep.medico_responsavel)}</div>
+          <div><strong>Dias UCI:</strong> ${fmt(ep.dias_uci)}</div>
+          <div><strong>Alta UCI:</strong> ${fmt(ep.data_alta_uci)}</div>
+          <div><strong>Alta hospitalar:</strong> ${fmt(ep.data_alta_hospitalar)}</div>
+          <div><strong>Observações:</strong> ${fmt(ep.observacoes)}</div>
+        </div>`;
+    }
+
+    function renderAvaliacoes(rows){
+      const tbody = document.getElementById('avaliacoesTabela');
+      if(!rows || !rows.length){
+        tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:#64748b">Sem avaliações</td></tr>';
+        return;
+      }
+      tbody.innerHTML = rows.map(a => `
+        <tr>
+          <td>${fmtDate(a.data_avaliacao)}</td>
+          <td>${fmt(a.rafaela_total)}</td>
+          <td>${fmt(a.horas_enfermagem)}</td>
+          <td>${fmt(a.cfs_score)}</td>
+          <td>${fmt(a.news2_score)}</td>
+          <td>${fmt(a.at4_total)}</td>
+          <td>${fmt(a.at4_classe)}</td>
+          <td>${fmt(a.comentarios)}</td>
+        </tr>
+      `).join('');
+    }
+
+    async function buscarFicha(){
+      const termo = document.getElementById('f_termo').value.trim().toLowerCase();
+      if(!termo){
+        setMsg('Indica um ID ou nome para pesquisar.', true);
+        return;
+      }
+
+      const { data: doentes, error: erroDoentes } = await client.from('doentes').select('*');
+      if(erroDoentes){
+        setMsg('Erro ao carregar doentes: ' + erroDoentes.message, true);
+        return;
+      }
+
+      const doente = (doentes || []).find(d =>
+        String(d.id_doente || '').toLowerCase().includes(termo) ||
+        String(d.nome || '').toLowerCase().includes(termo)
+      );
+
+      if(!doente){
+        document.getElementById('doenteCard').innerHTML = 'Doente não encontrado.';
+        document.getElementById('episodioCard').innerHTML = 'Sem dados.';
+        renderAvaliacoes([]);
+        setMsg('Nenhum doente encontrado.', true);
+        return;
+      }
+
+      document.getElementById('doenteCard').innerHTML = renderDoente(doente);
+
+      const { data: episodios, error: erroEp } = await client.from('episodios').select('*');
+      if(erroEp){
+        setMsg('Erro ao carregar episódios: ' + erroEp.message, true);
+        return;
+      }
+
+      const episodiosDoente = (episodios || []).filter(e =>
+        String(e.id_doente || '').trim() === String(doente.id_doente).trim()
+      );
+      const episodio = episodiosDoente[0] || null;
+      document.getElementById('episodioCard').innerHTML = renderEpisodio(episodio);
+
+      if(!episodio){
+        renderAvaliacoes([]);
+        setMsg('Doente encontrado, sem episódio.', false);
+        return;
+      }
+
+      const { data: avaliacoes, error: erroAv } = await client.from('avaliacoes').select('*');
+      if(erroAv){
+        setMsg('Erro ao carregar avaliações: ' + erroAv.message, true);
+        return;
+      }
+
+      const avs = (avaliacoes || []).filter(a => a.id_episodio === episodio.id_episodio);
+      renderAvaliacoes(avs);
+      setMsg('Ficha carregada com sucesso.');
+    }
+
+    document.getElementById('btnGuardarDoente').addEventListener('click', guardarDoente);
+    document.getElementById('btnGuardarEpisodio').addEventListener('click', guardarEpisodio);
+    document.getElementById('btnGuardarAvaliacao').addEventListener('click', guardarAvaliacao);
+    document.getElementById('btnBuscarFicha').addEventListener('click', buscarFicha);
+
+    loadDashboard();
+  </script>
+</body>
+</html>
